@@ -51,7 +51,7 @@ export function validarTesteRemoto(raw: unknown, docId: string): TesteDesempenho
     const inputs = r?.inputs as Record<string, unknown> | undefined;
     if (!r || !inputs) return null;
     if (!num(r.vo2, 1, 150)) return null;
-    if (inputs.modality !== 'esteira' && inputs.modality !== 'bike') return null;
+    if (inputs.modality !== 'esteira' && inputs.modality !== 'bike' && inputs.modality !== 'degrau') return null;
     if (!str(inputs.protocol, 40)) return null;
     const cls = r.classification as Record<string, unknown> | undefined;
     if (!cls || !str(cls.label, 60) || typeof cls.cls !== 'string') return null;

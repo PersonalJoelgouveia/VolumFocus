@@ -1,3 +1,4 @@
+import type { CardioModality } from '../../types/cardioTest';
 import { useState } from 'react';
 import { CardioResultCard } from './CardioResultCard';
 import { useCardioScope } from '../testes/testesScope';
@@ -5,7 +6,7 @@ import { useConfirmStore } from '../../store/useConfirmStore';
 import { useUIStore } from '../../store/useUIStore';
 import { CARDIO_PROTOCOLS } from '../../utils/cardioVo2';
 
-function protocolLabel(modality: 'esteira' | 'bike', protocol: string): string {
+function protocolLabel(modality: CardioModality, protocol: string): string {
   return CARDIO_PROTOCOLS[modality]?.find((p) => p.value === protocol)?.label ?? protocol;
 }
 

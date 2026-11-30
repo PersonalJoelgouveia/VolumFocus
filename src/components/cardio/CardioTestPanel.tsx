@@ -42,6 +42,9 @@ export function CardioTestPanel() {
   const [storerLoad, setStorerLoad] = useState('200');
   const [storerFc, setStorerFc] = useState('180');
   const [cooperDistance, setCooperDistance] = useState('');
+  const [metsLoad, setMetsLoad] = useState('6');
+  const [metsFc, setMetsFc] = useState('140');
+  const [stepFc, setStepFc] = useState('');
 
   const [lastResult, setLastResult] = useState<CardioTestResult | null>(null);
 
@@ -97,12 +100,24 @@ export function CardioTestPanel() {
       storerLoad: parseFloat(storerLoad) || 0,
       storerFc: storerFc ? parseFloat(storerFc) : null,
       cooperDistance: parseFloat(cooperDistance) || 0,
+      metsLoad: parseFloat(metsLoad) || 0,
+      metsFc: parseFloat(metsFc) || 0,
+      stepFc: parseFloat(stepFc) || 0,
     };
   }
 
   function handleCalcular() {
     if (protocol === 'cooper12' && (!cooperFinished || !cooperDistance)) {
       return showToast('⚠️ Finalize o timer e informe a distância percorrida.', 'warning');
+    }
+    if (protocol === 'astrandMets') {
+      const fc = parseFloat(metsFc) || 0;
+      if (!(parseFloat(metsLoad) > 0)) return showToast('⚠️ Informe a carga em METs mostrada na bike.', 'warning');
+      if (fc <= 60 || fc >= 220) return showToast('⚠️ Informe a FC do estágio (acima de 60 e abaixo de 220 bpm).', 'warning');
+    }
+    if (protocol === 'queens') {
+      const fc = parseFloat(stepFc) || 0;
+      if (fc < 60 || fc > 220) return showToast('⚠️ Informe a FC de recuperação (60 a 220 bpm).', 'warning');
     }
     const inputs = buildInputs();
     const calc = runCardioCalculation(inputs);
@@ -185,6 +200,7 @@ export function CardioTestPanel() {
               <select value={modality} onChange={(e) => setModality(e.target.value as CardioModality)}>
                 <option value="esteira">Esteira</option>
                 <option value="bike">Bicicleta</option>
+                <option value="degrau">Degrau (sem equipamento)</option>
               </select>
             </div>
             <div className="form-group">
@@ -223,6 +239,36 @@ export function CardioTestPanel() {
                 <input type="number" inputMode="numeric" min={80} max={220} value={astrandFc} onChange={(e) => setAstrandFc(e.target.value)} />
               </div>
             </div>
+          )}
+
+          {protocol === 'astrandMets' && (
+            <>
+              <div className="cooper-timer-hint" style={{ marginBottom: 10 }}>
+                Para bikes sem medidor de watts. Pedale em carga constante por ~6 min até a FC estabilizar e informe os METs mostrados no painel e a FC final (VO2 do estágio = METs × 3,5 ml/kg/min).
+              </div>
+              <div className="grid-2">
+                <div className="form-group">
+                  <label>Carga no Estágio (METs)</label>
+                  <input type="number" inputMode="decimal" min={1} max={30} step={0.1} value={metsLoad} onChange={(e) => setMetsLoad(e.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label>FC no Estágio (bpm)</label>
+                  <input type="number" inputMode="numeric" min={80} max={220} value={metsFc} onChange={(e) => setMetsFc(e.target.value)} />
+                </div>
+              </div>
+            </>
+          )}
+
+          {protocol === 'queens' && (
+            <>
+              <div className="cooper-timer-hint" style={{ marginBottom: 10 }}>
+                Suba e desça de um degrau de 41,3 cm por 3 min ({gender === 'F' ? '22' : '24'} passos/min, 1 passo = 4 batidas de metrônomo). Sente-se e, 5 a 20 s após terminar, conte a FC por 15 s (× 4).
+              </div>
+              <div className="form-group">
+                <label>FC de Recuperação (bpm)</label>
+                <input type="number" inputMode="numeric" min={60} max={220} placeholder="Ex: 148" value={stepFc} onChange={(e) => setStepFc(e.target.value)} />
+              </div>
+            </>
           )}
 
           {protocol === 'storer' && (

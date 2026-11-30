@@ -1,5 +1,5 @@
-export type CardioModality = 'esteira' | 'bike';
-export type CardioProtocol = 'bruce' | 'astrand' | 'storer' | 'cooper12';
+export type CardioModality = 'esteira' | 'bike' | 'degrau';
+export type CardioProtocol = 'bruce' | 'astrand' | 'storer' | 'cooper12' | 'astrandMets' | 'queens';
 
 export interface CardioZone {
   key: string;
@@ -35,6 +35,12 @@ export interface CardioTestInputs {
   storerFc?: number | null;
   /** Distância em metros — só para 'cooper12' (protocolo novo, não presente no HTML de referência). */
   cooperDistance?: number;
+  /** Bike sem medidor de watts: carga do estágio em METs (só 'astrandMets'). */
+  metsLoad?: number;
+  /** FC no estágio (bpm) — 'astrandMets'. */
+  metsFc?: number;
+  /** FC de recuperação (bpm) medida 5–20 s após o fim dos 3 min no degrau — só 'queens'. */
+  stepFc?: number;
 }
 
 /**

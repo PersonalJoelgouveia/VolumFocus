@@ -1,4 +1,4 @@
-import type { CardioProtocol, CardioTestInputs, CardioZone, Vo2Classification } from '../types/cardioTest';
+import type { CardioModality, CardioProtocol, CardioTestInputs, CardioZone, Vo2Classification } from '../types/cardioTest';
 
 /**
  * Migrado fielmente de `cardioState` + `CARDIO_PROTOCOLS` + `cardioCalc*`
@@ -42,7 +42,7 @@ export const ZONES: Omit<CardioZone, 'bpmMin' | 'bpmMax'>[] = [
   { key: 'z5', name: 'Z5 · Esprint', desc: 'Máximo / capacidade anaeróbica', min: 0.9, max: 1.0, cls: 'cardio-z5' },
 ];
 
-export const CARDIO_PROTOCOLS: Record<'esteira' | 'bike', { value: CardioProtocol; label: string }[]> = {
+export const CARDIO_PROTOCOLS: Record<CardioModality, { value: CardioProtocol; label: string }[]> = {
   esteira: [
     { value: 'bruce', label: 'Bruce (Rampa / Alta Performance)' },
     { value: 'astrand', label: 'Astrand (Submáximo)' },
@@ -51,7 +51,9 @@ export const CARDIO_PROTOCOLS: Record<'esteira' | 'bike', { value: CardioProtoco
   bike: [
     { value: 'astrand', label: 'Astrand-Ryhming (Carga Constante)' },
     { value: 'storer', label: 'Storer (Carga Incremental)' },
+    { value: 'astrandMets', label: 'Astrand-Ryhming (Carga em METs)' },
   ],
+  degrau: [{ value: 'queens', label: 'Queens College — Degrau (3 min)' }],
 };
 
 /** FCMáx por Gellish: 207 − 0.7 × idade. */
@@ -92,6 +94,27 @@ export function calcBruce(timeMin: number): number {
   return 14.8 - 1.379 * t + 0.451 * t * t - 0.012 * t * t * t;
 }
 
+/** Fator de correção por idade do Astrand-Ryhming. */
+function astrandAgeFactor(age: number): number {
+  const ageFactors = [
+    { maxAge: 25, f: 1.0 },
+    { maxAge: 35, f: 0.87 },
+    { maxAge: 45, f: 0.78 },
+    { maxAge: 55, f: 0.71 },
+    { maxAge: 65, f: 0.65 },
+    { maxAge: 999, f: 0.6 },
+  ];
+  for (const af of ageFactors) if (age <= af.maxAge) return af.f;
+  return 1.0;
+}
+
+/** Extrapolação de Astrand-Ryhming: VO2 submáximo (L/min) + FC do estágio → VO2máx (ml/kg/min). */
+function extrapolarAstrand(vo2SubLmin: number, hr: number, weight: number, age: number): number {
+  const hrMaxRef = 220 - age;
+  const vo2MaxLmin = (vo2SubLmin * (hrMaxRef - 60)) / (hr - 60);
+  return ((vo2MaxLmin * astrandAgeFactor(age)) * 1000) / weight;
+}
+
 /** Astrand-Ryhming (submáximo, carga constante — esteira ou bike). */
 export function calcAstrand(load: number, hr: number, weight: number, age: number, modality: 'esteira' | 'bike'): number {
   let vo2Sub: number;
@@ -101,25 +124,25 @@ export function calcAstrand(load: number, hr: number, weight: number, age: numbe
     const speedMmin = (load * 1000) / 60;
     vo2Sub = ((speedMmin * 0.2 + 3.5) * weight) / 1000;
   }
-  const hrMaxRef = 220 - age;
-  const vo2MaxLmin = (vo2Sub * (hrMaxRef - 60)) / (hr - 60);
-  const ageFactors = [
-    { maxAge: 25, f: 1.0 },
-    { maxAge: 35, f: 0.87 },
-    { maxAge: 45, f: 0.78 },
-    { maxAge: 55, f: 0.71 },
-    { maxAge: 65, f: 0.65 },
-    { maxAge: 999, f: 0.6 },
-  ];
-  let factor = 1.0;
-  for (const af of ageFactors) {
-    if (age <= af.maxAge) {
-      factor = af.f;
-      break;
-    }
-  }
-  const correctedLmin = vo2MaxLmin * factor;
-  return (correctedLmin * 1000) / weight;
+  return extrapolarAstrand(vo2Sub, hr, weight, age);
+}
+
+/**
+ * Astrand-Ryhming com a carga em METs (bike sem medidor de watts): VO2 do estágio = METs × 3,5 ml/kg/min
+ * (definição de MET), e o restante é a MESMA extrapolação por FC e correção de idade do Astrand.
+ */
+export function calcAstrandMets(mets: number, hr: number, weight: number, age: number): number {
+  return extrapolarAstrand((mets * 3.5 * weight) / 1000, hr, weight, age);
+}
+
+/**
+ * Queens College Step Test (McArdle et al., 1972): 3 min de degrau de 41,3 cm (24 passos/min homens,
+ * 22 mulheres); FC de recuperação contada 5–20 s após o término, em bpm.
+ *   Homens:   VO2máx = 111,33 − 0,42 × FC
+ *   Mulheres: VO2máx =  65,81 − 0,1847 × FC
+ */
+export function calcQueens(hr: number, gender: 'M' | 'F'): number {
+  return gender === 'F' ? 65.81 - 0.1847 * hr : 111.33 - 0.42 * hr;
 }
 
 /** Storer-Davis (bike, carga incremental). */
@@ -177,11 +200,18 @@ export function runCardioCalculation(inputs: CardioTestInputs): CardioCalcResult
     const load = inputs.astrandLoad ?? 0;
     const hr = inputs.astrandFc ?? 0;
     fcFinalTest = hr || null;
-    vo2 = calcAstrand(load, hr, weight, age, modality);
+    vo2 = calcAstrand(load, hr, weight, age, modality === 'bike' ? 'bike' : 'esteira');
   } else if (protocol === 'storer') {
     const wattsMax = inputs.storerLoad ?? 0;
     fcFinalTest = inputs.storerFc ?? null;
     vo2 = calcStorer(wattsMax, weight, age, gender);
+  } else if (protocol === 'astrandMets') {
+    const hr = inputs.metsFc ?? 0;
+    fcFinalTest = hr || null;
+    vo2 = calcAstrandMets(inputs.metsLoad ?? 0, hr, weight, age);
+  } else if (protocol === 'queens') {
+    // FC de recuperação não é FC máxima: não substitui a FCMáx estimada.
+    vo2 = calcQueens(inputs.stepFc ?? 0, gender);
   } else if (protocol === 'cooper12') {
     vo2 = calcCooper12(inputs.cooperDistance ?? 0);
   }
