@@ -76,7 +76,10 @@ function projectRetro(s: ReturnType<typeof useRetroWeeksStore.getState>): WeekAp
 
 /** Hook: seleciona um campo/ação da semana em edição (atual ou retroativa aberta). */
 export function useWeek<T>(selector: (s: WeekApi) => T): T {
-  const retro = useRetroWeeksStore((s) => s.activeKey !== null) && useUIStore((s) => s.activeView === 'retro');
+  // Os dois hooks SEMPRE são chamados (nada de `&&` entre hooks: a ordem não pode mudar entre renders).
+  const aberta = useRetroWeeksStore((s) => s.activeKey !== null);
+  const naTela = useUIStore((s) => s.activeView === 'retro');
+  const retro = aberta && naTela;
   const atual = useWorkoutStore((s) => selector(s));
   const passada = useRetroWeeksStore((s) => selector(projectRetro(s)));
   return retro ? passada : atual;
