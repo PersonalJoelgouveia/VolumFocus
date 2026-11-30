@@ -12,6 +12,7 @@ vi.mock('../../lib/firebase', () => ({
 }));
 vi.mock('../../lib/ownerRepository', () => ({ ensureOwnerUUID: vi.fn() }));
 vi.mock('../../lib/alunosOwnership', () => ({ reivindicarAlunosLegados: vi.fn() }));
+vi.mock('../../lib/alunosNuvem', () => ({ sincronizarAlunosComNuvem: vi.fn() }));
 const wipe = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock('../../lib/localDataLifecycle', () => ({ garantirDonoLocal: vi.fn(), wipeLocalData: wipe }));
 

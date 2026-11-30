@@ -1,4 +1,4 @@
-import { auth, db, doc, getDoc, setDoc } from './firebase';
+import { auth, db, deleteField, doc, getDoc, setDoc, updateDoc } from './firebase';
 import { getMyOwnerUUID } from './ownerRepository';
 import { isMenor, maioridadeIso } from './consentimento';
 import { syncResponsavelToCloud } from './consentimentoRepository';
@@ -53,6 +53,8 @@ export async function syncAlunoPerfilToCloud(aluno: Aluno): Promise<boolean> {
         email: aluno.email.toLowerCase(),
         perfilAluno: perfilPublico,
         perfilAtualizadoEm: new Date().toISOString(),
+        // Cadastrar/editar de novo reativa um aluno que foi removido da lista antes.
+        removidoEm: deleteField(),
         ...(maioridadeEm ? { maioridadeEm } : {}),
         ...(await ownerUUIDAtual()),
       },
@@ -119,4 +121,19 @@ export async function fetchPublishedRotina(email: string): Promise<RotinaPublica
   const rotina = data.rotina as AlunoRotina | undefined;
   if (!rotina) return null;
   return { rotina, atualizadoEm: (data.atualizadoEm as string | undefined) ?? null };
+}
+
+/**
+ * Marca o aluno como removido da lista do Personal (o doc NÃO é apagado: as Rules proíbem delete e o
+ * acesso do aluno continua). Impede que a restauração entre aparelhos o traga de volta. Best-effort.
+ */
+export async function marcarAlunoRemovidoNaNuvem(email: string): Promise<boolean> {
+  if (!email || !email.includes('@')) return false;
+  try {
+    await updateDoc(alunoDocRef(email), { removidoEm: new Date().toISOString(), ...(await ownerUUIDAtual()) });
+    return true;
+  } catch (e) {
+    console.error('marcarAlunoRemovidoNaNuvem: falha ao marcar remoção', e);
+    return false;
+  }
 }

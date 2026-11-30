@@ -17,6 +17,7 @@ import {
   writeBatch,
   runTransaction,
   serverTimestamp,
+  deleteField,
 } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 
@@ -70,5 +71,6 @@ export {
   writeBatch,
   runTransaction,
   serverTimestamp,
+  deleteField,
 };
 export { ref, uploadBytes, getDownloadURL, deleteObject };

@@ -11,6 +11,7 @@ import { isOnline } from '../lib/connectivity';
 import { reconciliarLegadoSensivel } from '../lib/migracaoSensivel';
 import { ensureOwnerUUID } from '../lib/ownerRepository';
 import { reivindicarAlunosLegados } from '../lib/alunosOwnership';
+import { sincronizarAlunosComNuvem } from '../lib/alunosNuvem';
 import { useAlunoStore } from './useAlunoStore';
 import { setLocalAuthUid, setLocalOwnerUUID } from '../lib/localOwner';
 import { mapAuthError, type AuthNoticeKind } from '../lib/authErrors';
@@ -100,7 +101,10 @@ function resolveOwnerUUID(uid: string, set: (p: Partial<AuthState>) => void): vo
       setLocalOwnerUUID(uid, ownerUUID); // namespace dos dados locais (fotos)
       // Personal: carimba com o próprio ownerUUID os clientes antigos (sem dono) — transitório.
       if (useAuthStore.getState().role === 'personal') {
-        void reivindicarAlunosLegados(useAlunoStore.getState().alunos.map((a) => a.email));
+        void Promise.resolve(reivindicarAlunosLegados(useAlunoStore.getState().alunos.map((a) => a.email))).finally(() => {
+          // Restaura clientes que faltam neste aparelho (outro dispositivo / dados do navegador apagados).
+          if (auth.currentUser?.uid === uid) void sincronizarAlunosComNuvem();
+        });
       }
     })
     .catch((e) => {

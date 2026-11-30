@@ -15,6 +15,7 @@ import { useSessionStore } from '../../store/useSessionStore';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { AvaliacaoFisicaModal } from './AvaliacaoFisicaModal';
 import { AlunoForcaCardioModal } from './AlunoForcaCardioModal';
+import { marcarAlunoRemovidoNaNuvem } from '../../lib/alunoRepository';
 import './ClientesView.css';
 
 interface AlunoDetailModalProps {
@@ -67,6 +68,7 @@ export function AlunoDetailModal({ alunoId, onClose, onEditPerfil, onEditarRotin
         limparRascunhoOnline(aluno!.id);
         const sessoes = useSessionStore.getState();
         sessoes.sessions.filter((s) => s.alunoId === aluno!.id).forEach((s) => sessoes.fecharSessao(s.id));
+        void marcarAlunoRemovidoNaNuvem(aluno!.email);
         removeAluno(aluno!.id);
         showToast('🗑️ Aluno removido', 'success');
         onClose();
