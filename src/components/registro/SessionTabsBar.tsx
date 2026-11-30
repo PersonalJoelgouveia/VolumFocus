@@ -4,6 +4,10 @@ import { useSessionStore, MAX_SESSOES } from '../../store/useSessionStore';
 import { useAlunoStore } from '../../store/useAlunoStore';
 import { useUIStore } from '../../store/useUIStore';
 import { useConfirmStore } from '../../store/useConfirmStore';
+import { useRotinasDoAlunoStore } from '../../store/useRotinasDoAlunoStore';
+import { useExerciseStore } from '../../store/useExerciseStore';
+import { useWorkoutStore } from '../../store/useWorkoutStore';
+import { aplicarRotinaNaSessao } from '../../utils/aplicarRotinaNaSessao';
 import type { SessaoStatus } from '../../types/session';
 import './SessionTabsBar.css';
 
@@ -46,7 +50,38 @@ export function SessionTabsBar() {
       return;
     }
     setPickerOpen(false);
-    showToast(`✅ Sessão de ${alunoNome.split(' ')[0]} iniciada`, 'success');
+    const sessaoId = useSessionStore.getState().activeSessionId;
+    const primeiro = alunoNome.split(' ')[0];
+    const email = alunos.find((a) => a.id === alunoId)?.email;
+    if (!email || !sessaoId) {
+      showToast(`✅ Sessão de ${primeiro} iniciada`, 'success');
+      return;
+    }
+    void preCarregarRotina(sessaoId, email, primeiro);
+  }
+
+  /** Carrega a rotina ativa do aluno na semana da sessão recém-aberta (só se a semana ainda estiver vazia). */
+  async function preCarregarRotina(sessaoId: string, email: string, primeiro: string) {
+    await useRotinasDoAlunoStore.getState().carregar(email);
+    const entrada = useRotinasDoAlunoStore.getState().porEmail[email.trim().toLowerCase()];
+    if (!entrada || entrada.status === 'erro') {
+      showToast(`✅ Sessão de ${primeiro} iniciada (não foi possível carregar a rotina — use 📁 Rotinas)`, 'warning');
+      return;
+    }
+    const ativa = entrada.ativa;
+    if (!ativa) {
+      showToast(`✅ Sessão de ${primeiro} iniciada (aluno sem rotina ativa)`, 'success');
+      return;
+    }
+    // Usuário trocou de aba ou já montou a semana enquanto carregava: não sobrescreve.
+    const semanaVazia = Object.values(useWorkoutStore.getState().weekLog).every((d) => !d?.length);
+    if (useSessionStore.getState().activeSessionId !== sessaoId || !semanaVazia) {
+      showToast(`✅ Sessão de ${primeiro} iniciada`, 'success');
+      return;
+    }
+    const { exercises, addExercise } = useExerciseStore.getState();
+    aplicarRotinaNaSessao(ativa.rotina, exercises, addExercise, 'substituir-semana');
+    showToast(`✅ Sessão de ${primeiro} iniciada com a rotina "${ativa.nome}"`, 'success');
   }
 
   async function handleFechar(e: MouseEvent, id: string, nome: string) {

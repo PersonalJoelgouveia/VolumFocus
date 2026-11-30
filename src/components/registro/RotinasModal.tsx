@@ -7,12 +7,14 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { useExerciseStore } from '../../store/useExerciseStore';
 import { useSessionStore } from '../../store/useSessionStore';
 import { useAlunoStore } from '../../store/useAlunoStore';
-import { useRotinasDoAlunoStore } from '../../store/useRotinasDoAlunoStore';
+import { useRotinasDoAlunoStore, selectRotinasDoAluno, ROTINAS_ALUNO_VAZIO } from '../../store/useRotinasDoAlunoStore';
 import { resolverRotinaAtivaDoAluno } from '../../lib/rotinaAtivaAluno';
 import type { RotinaAtivaResolvida } from '../../lib/rotinaAtivaAluno';
 import { criarRotinaAluno } from '../../lib/alunoRotinasRepository';
 import { buildAlunoRotinaFromWeekLog } from '../../utils/importAlunoRotina';
 import { aplicarRotinaNaSemana } from '../../utils/aplicarRotinaNaSemana';
+import { aplicarRotinaNaSessao } from '../../utils/aplicarRotinaNaSessao';
+import type { AlunoRotinaSalva } from '../../types/aluno';
 import { DAYS_SHORT } from '../../types/workout';
 import './RotinasModal.css';
 
@@ -68,6 +70,13 @@ export function RotinasModal() {
   const sessaoAtiva = role === 'personal' && activeSessionId ? sessions.find((x) => x.id === activeSessionId) : undefined;
   const alunoDaSessao = sessaoAtiva ? alunos.find((a) => a.id === sessaoAtiva.alunoId) : undefined;
   const [salvandoAluno, setSalvandoAluno] = useState(false);
+  const emailSessao = alunoDaSessao?.email?.trim().toLowerCase() ?? '';
+  const rotinasAluno = useRotinasDoAlunoStore(emailSessao ? selectRotinasDoAluno(emailSessao) : () => ROTINAS_ALUNO_VAZIO);
+  const [escolhendoAlunoId, setEscolhendoAlunoId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen && emailSessao) void useRotinasDoAlunoStore.getState().carregar(emailSessao);
+  }, [isOpen, emailSessao]);
 
   useEffect(() => {
     if (!isOpen || !isAlunoMode || !user?.email) return;
@@ -165,6 +174,14 @@ export function RotinasModal() {
     showToast('🗑️ Rotina removida', 'success');
   }
 
+  function handleAplicarAluno(r: AlunoRotinaSalva, modo: 'substituir-semana' | 'mesclar-dias') {
+    const { novosExercicios } = aplicarRotinaNaSessao(r.rotina, exercises, addExercise, modo);
+    setEscolhendoAlunoId(null);
+    closeModal();
+    const extra = novosExercicios.length ? ` (${novosExercicios.length} exercício(s) novo(s) no banco)` : '';
+    showToast(`✅ Rotina "${r.nome}" carregada na sessão!${extra}`, 'success');
+  }
+
   function handleAplicar(id: number, mode: 'replace' | 'merge') {
     const r = aplicar(id, mode);
     if (!r) return;
@@ -227,6 +244,57 @@ export function RotinasModal() {
             {salvandoAluno ? 'Salvando…' : '💾 Salvar Atual'}
           </button>
         </div>
+
+        {sessaoAtiva && (
+          <div className="routine-list" style={{ marginBottom: 14 }}>
+            <div className="routine-name" style={{ marginBottom: 6 }}>📋 Rotinas de {sessaoAtiva.alunoNome.split(' ')[0]}</div>
+            {!emailSessao && <div className="routine-meta">⚠️ E-mail do aluno não identificado.</div>}
+            {emailSessao && rotinasAluno.status === 'carregando' && <div className="routine-meta">Carregando…</div>}
+            {emailSessao && (rotinasAluno.status === 'erro' || rotinasAluno.status === 'nao-autorizado') && (
+              <div className="routine-meta">
+                ⚠️ {rotinasAluno.erro ?? 'Não foi possível carregar.'}{' '}
+                <button className="btn btn-ghost btn-sm" onClick={() => void useRotinasDoAlunoStore.getState().carregar(emailSessao)}>
+                  Tentar de novo
+                </button>
+              </div>
+            )}
+            {emailSessao && rotinasAluno.status === 'pronto' && rotinasAluno.ordenadas.length === 0 && (
+              <div className="routine-meta">Este aluno ainda não tem rotinas salvas.</div>
+            )}
+            {rotinasAluno.ordenadas.map((r) => {
+              const diasAtivos = r.rotina.map((d, i) => [i, d.exercicios.length] as const).filter(([, n]) => n > 0);
+              const total = diasAtivos.reduce((s, [, n]) => s + n, 0);
+              const escolhendo = escolhendoAlunoId === r.id;
+              return (
+                <div className="routine-item" key={r.id}>
+                  <div className="routine-name">
+                    {r.nome} {r.ativa && <span className="routine-day-pill">ativa</span>}
+                  </div>
+                  <div className="routine-meta">
+                    {diasAtivos.length} dia{diasAtivos.length === 1 ? '' : 's'} · {total} ex. · {new Date(r.atualizadaEm).toLocaleDateString('pt-BR')}
+                  </div>
+                  {escolhendo ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
+                      <button className="btn btn-primary btn-sm" onClick={() => handleAplicarAluno(r, 'substituir-semana')}>
+                        🔄 Substituir semana inteira
+                      </button>
+                      <button className="btn btn-ghost btn-sm" onClick={() => handleAplicarAluno(r, 'mesclar-dias')}>
+                        ➕ Adicionar por cima
+                      </button>
+                      <button className="btn btn-ghost btn-sm" onClick={() => setEscolhendoAlunoId(null)}>
+                        ← Voltar
+                      </button>
+                    </div>
+                  ) : (
+                    <button className="btn btn-primary btn-sm btn-full" style={{ marginTop: 6 }} disabled={total === 0} onClick={() => setEscolhendoAlunoId(r.id)}>
+                      Aplicar na Sessão →
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {rotinas.length === 0 ? (
           <div className="rotinas-empty">
