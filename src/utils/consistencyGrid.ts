@@ -39,7 +39,8 @@ export function buildMonthMap(
   exDone: ExDoneMap,
   historico: HistoricoSemana[],
   exercises: Exercise[],
-  retro: Record<string, RetroWeek> = {}
+  retro: Record<string, RetroWeek> = {},
+  now: Date = new Date()
 ): Record<string, DayActivity> {
   const map: Record<string, DayActivity> = {};
 
@@ -58,7 +59,7 @@ export function buildMonthMap(
   }
 
   // 1. Semana atual (weekLog + exDone)
-  const mondayCur = mondayOf(new Date());
+  const mondayCur = mondayOf(now);
   for (let appDay = 0; appDay < 7; appDay++) {
     const date = new Date(mondayCur);
     date.setDate(mondayCur.getDate() + appDay);
@@ -143,7 +144,7 @@ export function buildCgridData(
   const today = isCurrentMonth ? now.getDate() : daysInMonth;
   const firstDow = new Date(year, month, 1).getDay();
 
-  const monthMap = buildMonthMap(year, month, weekLog, exDone, historico, exercises, retro);
+  const monthMap = buildMonthMap(year, month, weekLog, exDone, historico, exercises, retro, now);
 
   let totalForca = 0;
   let totalCardio = 0;

@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { vi, describe, it, expect } from 'vitest';
+vi.mock('../../lib/firebase', () => ({ auth: {}, db: {}, storage: {}, firebaseApp: {} }));
 import { calcularSemanaComRotina } from '../aplicarRotinaNaSessao';
 import type { WeekLog } from '../../types/workout';
 
