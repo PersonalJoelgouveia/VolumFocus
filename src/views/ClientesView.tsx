@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAlunoStore } from '../store/useAlunoStore';
 import { iniciais } from '../types/aluno';
+import { RecuperarClientesModal } from '../components/clientes/RecuperarClientesModal';
 import { AlunoFormModal } from '../components/clientes/AlunoFormModal';
 import { AlunoDetailModal } from '../components/clientes/AlunoDetailModal';
 import { RoutineEditorModal } from '../components/clientes/RoutineEditorModal';
@@ -18,6 +19,7 @@ export function ClientesView() {
 
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
+  const [recuperando, setRecuperando] = useState(false);
   const [editingAlunoId, setEditingAlunoId] = useState<string | null>(null);
   const [detailAlunoId, setDetailAlunoId] = useState<string | null>(null);
   const [editorState, setEditorState] = useState<{ alunoId: string; day: number } | null>(null);
@@ -31,9 +33,14 @@ export function ClientesView() {
         <div className="page-title">
           Clientes <span className="tag">GESTÃO DE ALUNOS</span>
         </div>
-        <button className="btn btn-primary" onClick={() => setCreating(true)}>
-          + Novo Aluno
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn btn-ghost" onClick={() => setRecuperando(true)} title="Recuperar clientes da nuvem">
+            ☁️
+          </button>
+          <button className="btn btn-primary" onClick={() => setCreating(true)}>
+            + Novo Aluno
+          </button>
+        </div>
       </div>
 
       <input
@@ -75,6 +82,7 @@ export function ClientesView() {
         </div>
       )}
 
+      {recuperando && <RecuperarClientesModal onClose={() => setRecuperando(false)} />}
       {creating && <AlunoFormModal aluno={undefined} onClose={() => setCreating(false)} />}
       {editingAluno && <AlunoFormModal aluno={editingAluno} onClose={() => setEditingAlunoId(null)} />}
 

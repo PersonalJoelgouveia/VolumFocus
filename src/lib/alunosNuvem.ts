@@ -63,13 +63,21 @@ async function lerResponsavel(email: string): Promise<ResponsavelAluno | undefin
   }
 }
 
-let emAndamento: Promise<number> | null = null;
+export interface ResumoSyncAlunos {
+  /** Clientes encontrados na nuvem para este Personal (inclui os removidos). */
+  naNuvem: number;
+  restaurados: number;
+  /** true se a consulta falhou (sem rede, Rules não publicadas, etc.). */
+  erro: boolean;
+}
+
+let emAndamento: Promise<ResumoSyncAlunos> | null = null;
 
 /**
  * Restaura os clientes do Personal logado a partir da nuvem e envia à nuvem os locais que ainda não
- * estão lá (para aparecerem em outros aparelhos). Retorna quantos foram restaurados.
+ * estão lá (para aparecerem em outros aparelhos). Retorna o resumo da operação.
  */
-export function sincronizarAlunosComNuvem(): Promise<number> {
+export function sincronizarAlunosComNuvem(): Promise<ResumoSyncAlunos> {
   if (emAndamento) return emAndamento;
   emAndamento = (async () => {
     try {
@@ -95,13 +103,62 @@ export function sincronizarAlunosComNuvem(): Promise<number> {
       for (const a of useAlunoStore.getState().alunos) {
         if (!naNuvem.has(a.email.trim().toLowerCase())) await syncAlunoPerfilToCloud(a);
       }
-      return completos.length;
+      return { naNuvem: remotos.length, restaurados: completos.length, erro: false };
     } catch (e) {
       console.error('alunosNuvem: falha ao sincronizar clientes com a nuvem', e);
-      return 0;
+      return { naNuvem: 0, restaurados: 0, erro: true };
     } finally {
       emAndamento = null;
     }
   })();
   return emAndamento;
+}
+
+export type ResultadoRecuperacao =
+  | { email: string; status: 'importado'; nome: string; naNuvem: boolean }
+  | { email: string; status: 'ja-existe' | 'inacessivel' | 'sem-cadastro' | 'invalido' };
+
+/**
+ * Recupera clientes pelo e-mail quando a listagem automática não os trouxe (ex.: cadastros antigos,
+ * criados antes de existir o vínculo com o Personal). Só lê o doc `alunos/{email}` (as Rules deixam o
+ * Personal ler os DELE e os antigos sem dono), traz o cadastro e o regrava com o vínculo atual — o que
+ * também faz o cliente aparecer na listagem dos outros aparelhos.
+ */
+export async function recuperarAlunosPorEmail(emails: readonly string[]): Promise<ResultadoRecuperacao[]> {
+  const unicos = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
+  const out: ResultadoRecuperacao[] = [];
+  for (const email of unicos) {
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      out.push({ email, status: 'invalido' });
+      continue;
+    }
+    if (useAlunoStore.getState().alunos.some((a) => a.email.trim().toLowerCase() === email)) {
+      out.push({ email, status: 'ja-existe' });
+      continue;
+    }
+    let data: Record<string, unknown> | null = null;
+    try {
+      const snap = await getDoc(doc(db, 'alunos', email));
+      // Inexistente ou de outro Personal: as Rules respondem "negado" nos dois casos.
+      data = snap.exists() ? snap.data() : null;
+    } catch {
+      out.push({ email, status: 'inacessivel' });
+      continue;
+    }
+    const remoto = data ? alunoDeDoc(email, data) : null;
+    if (!remoto) {
+      out.push({ email, status: 'sem-cadastro' });
+      continue;
+    }
+    const resp = await lerResponsavel(remoto.aluno.email);
+    const [novo] = alunosFaltantes(useAlunoStore.getState().alunos, [{ aluno: resp ? { ...remoto.aluno, responsavel: resp } : remoto.aluno, removido: false }]);
+    if (!novo) {
+      out.push({ email, status: 'ja-existe' });
+      continue;
+    }
+    useAlunoStore.setState((s) => ({ alunos: [...s.alunos, novo] }));
+    const naNuvem = await syncAlunoPerfilToCloud(novo);
+    out.push({ email, status: 'importado', nome: novo.nome, naNuvem });
+  }
+  return out;
 }
