@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useExerciseStore } from '../store/useExerciseStore';
 import { useConfirmStore } from '../store/useConfirmStore';
 import { useUIStore } from '../store/useUIStore';
@@ -38,6 +38,11 @@ export function BancoView() {
   });
   const groups = Object.entries(grouped).sort((a, b) => a[0].localeCompare(b[0]));
 
+  const painelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (editingId) painelRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }, [editingId]);
+
   const editingExercise = editingId ? exercises.find((e) => e.id === editingId) : undefined;
 
   async function handleDelete(ex: Exercise) {
@@ -66,11 +71,16 @@ export function BancoView() {
         </div>
       </div>
 
-      {editingExercise ? (
-        <ExerciseCreatorPanel editing={editingExercise} onDoneEditing={() => setEditingId(null)} />
-      ) : (
-        <ExerciseCreatorPanel />
-      )}
+      {/* O formulário fica no topo da página: ao tocar em ✏️ lá embaixo na lista ele abria fora da tela
+          ("nada acontecia"). A `key` remonta o painel ao trocar de exercício/voltar para "Novo" (sem sobras
+          de campos do exercício anterior). */}
+      <div ref={painelRef}>
+        {editingExercise ? (
+          <ExerciseCreatorPanel key={editingExercise.id} editing={editingExercise} onDoneEditing={() => setEditingId(null)} />
+        ) : (
+          <ExerciseCreatorPanel key="novo" />
+        )}
+      </div>
 
       <div className="search-wrap">
         <span className="search-icon">🔍</span>
