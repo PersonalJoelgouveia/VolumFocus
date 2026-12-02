@@ -12,6 +12,10 @@ interface AlunoFormModalProps {
   /** undefined = criando um aluno novo; Aluno = editando um existente. */
   aluno: Aluno | undefined;
   onClose: () => void;
+  /** Dados vindos de um pedido de cadastro por link (criação): e-mail fica travado. */
+  prefill?: Partial<Pick<Aluno, 'nome' | 'email' | 'foco' | 'dataNascimento' | 'telefone'>>;
+  /** Chamado só quando o cliente ficou salvo NA NUVEM (ex.: marcar o pedido como aprovado). */
+  onSaved?: () => void;
 }
 
 /**
@@ -20,16 +24,16 @@ interface AlunoFormModalProps {
  * também sincroniza o perfil com o Firestore (syncAlunoPerfilToCloud),
  * mesma trilha de syncClientToCloud().
  */
-export function AlunoFormModal({ aluno, onClose }: AlunoFormModalProps) {
+export function AlunoFormModal({ aluno, onClose, prefill, onSaved }: AlunoFormModalProps) {
   const addAluno = useAlunoStore((s) => s.addAluno);
   const updateAluno = useAlunoStore((s) => s.updateAluno);
   const showToast = useUIStore((s) => s.showToast);
 
-  const [nome, setNome] = useState(aluno?.nome ?? '');
-  const [email, setEmail] = useState(aluno?.email ?? '');
-  const [foco, setFoco] = useState(aluno?.foco ?? '');
-  const [dataNascimento, setDataNascimento] = useState(aluno?.dataNascimento ?? '');
-  const [telefone, setTelefone] = useState(aluno?.telefone ?? '');
+  const [nome, setNome] = useState(aluno?.nome ?? prefill?.nome ?? '');
+  const [email, setEmail] = useState(aluno?.email ?? prefill?.email ?? '');
+  const [foco, setFoco] = useState(aluno?.foco ?? prefill?.foco ?? '');
+  const [dataNascimento, setDataNascimento] = useState(aluno?.dataNascimento ?? prefill?.dataNascimento ?? '');
+  const [telefone, setTelefone] = useState(aluno?.telefone ?? prefill?.telefone ?? '');
   const [genero, setGenero] = useState(aluno?.genero ?? '');
   const [objetivo, setObjetivo] = useState(aluno?.objetivo ?? '');
   const [restricoes, setRestricoes] = useState(aluno?.restricoes ?? '');
@@ -82,6 +86,7 @@ export function AlunoFormModal({ aluno, onClose }: AlunoFormModalProps) {
       onClose();
       return;
     }
+    onSaved?.();
     showToast(
       menor
         ? '✅ Aluno salvo. O acesso dele só é liberado depois que o responsável autorizar no app.'
@@ -110,7 +115,7 @@ export function AlunoFormModal({ aluno, onClose }: AlunoFormModalProps) {
           </label>
           <label className="cli-form-field full">
             <span>E-mail (login do aluno)</span>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="aluno@gmail.com" />
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="aluno@gmail.com" readOnly={!!prefill?.email} />
           </label>
           <label className="cli-form-field">
             <span>Foco</span>

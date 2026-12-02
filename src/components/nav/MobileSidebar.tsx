@@ -1,3 +1,4 @@
+import { usePedidosCadastroStore } from '../../store/usePedidosCadastroStore';
 import { useNotificationStore, selectUnreadCount } from '../../store/useNotificationStore';
 import { useThemeStore } from '../../store/useThemeStore';
 import { useUIStore } from '../../store/useUIStore';
@@ -32,6 +33,7 @@ export function MobileSidebar() {
   const toggleSidebar = useUIStore((s) => s.toggleSidebar);
   const collapseSidebar = useUIStore((s) => s.collapseSidebar);
   const unreadCount = useNotificationStore(selectUnreadCount);
+  const pedidosCount = usePedidosCadastroStore((s) => s.pedidos.length);
   const theme = useThemeStore((s) => s.theme);
   const expanded = !isCollapsed;
   const logoSrc = theme === 'dark' ? logoBranco : logoAzul;
@@ -71,7 +73,7 @@ export function MobileSidebar() {
               label={t(`nav.view.${view}.title`)}
               isActive={activeView === view}
               expanded={expanded}
-              badgeCount={view === 'notifications' ? unreadCount : 0}
+              badgeCount={view === 'notifications' ? unreadCount : view === 'clientes' ? pedidosCount : 0}
               onSelect={() => setActiveView(view)}
             />
           ))}

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useAlunoStore } from '../store/useAlunoStore';
 import { iniciais } from '../types/aluno';
+import { LinkCadastroModal } from '../components/clientes/LinkCadastroModal';
+import { PedidosCadastroCard } from '../components/clientes/PedidosCadastroCard';
 import { RecuperarClientesModal } from '../components/clientes/RecuperarClientesModal';
 import { AlunoFormModal } from '../components/clientes/AlunoFormModal';
 import { AlunoDetailModal } from '../components/clientes/AlunoDetailModal';
@@ -20,6 +22,7 @@ export function ClientesView() {
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [recuperando, setRecuperando] = useState(false);
+  const [linkAberto, setLinkAberto] = useState(false);
   const [editingAlunoId, setEditingAlunoId] = useState<string | null>(null);
   const [detailAlunoId, setDetailAlunoId] = useState<string | null>(null);
   const [editorState, setEditorState] = useState<{ alunoId: string; day: number } | null>(null);
@@ -34,6 +37,9 @@ export function ClientesView() {
           Clientes <span className="tag">GESTÃO DE ALUNOS</span>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn btn-ghost" onClick={() => setLinkAberto(true)} title="Link de cadastro para o aluno">
+            🔗
+          </button>
           <button className="btn btn-ghost" onClick={() => setRecuperando(true)} title="Recuperar clientes da nuvem">
             ☁️
           </button>
@@ -42,6 +48,8 @@ export function ClientesView() {
           </button>
         </div>
       </div>
+
+      <PedidosCadastroCard />
 
       <input
         className="cli-search"
@@ -82,6 +90,7 @@ export function ClientesView() {
         </div>
       )}
 
+      {linkAberto && <LinkCadastroModal onClose={() => setLinkAberto(false)} />}
       {recuperando && <RecuperarClientesModal onClose={() => setRecuperando(false)} />}
       {creating && <AlunoFormModal aluno={undefined} onClose={() => setCreating(false)} />}
       {editingAluno && <AlunoFormModal aluno={editingAluno} onClose={() => setEditingAlunoId(null)} />}

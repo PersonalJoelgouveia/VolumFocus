@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { ResponsavelPanel } from './ResponsavelPanel';
+import { CadastroAlunoPanel, PedidoPendentePanel, PedidoRecusadoPanel } from './CadastroAlunoPanel';
+import { lerConviteGuardado } from '../../lib/conviteStorage';
 import './AuthGate.css';
 
 interface AuthGateProps {
@@ -29,6 +31,7 @@ export function AuthGate({ children }: AuthGateProps) {
   const init = useAuthStore((s) => s.init);
   const login = useAuthStore((s) => s.login);
   const tryAnotherAccount = useAuthStore((s) => s.tryAnotherAccount);
+  const pedido = useAuthStore((s) => s.pedido);
 
   const [intent, setIntent] = useState<Intent>('aluno');
   const [copied, setCopied] = useState(false);
@@ -82,6 +85,9 @@ export function AuthGate({ children }: AuthGateProps) {
                 Sou Personal
               </button>
             </div>
+            {intent === 'aluno' && lerConviteGuardado() && (
+              <p className="vf-gate-info">Você recebeu um convite de cadastro. Entre com a sua conta Google para preencher seus dados.</p>
+            )}
             <p>
               {intent === 'aluno'
                 ? 'Entre com a conta Google do e-mail que seu Personal cadastrou. No primeiro acesso, seus treinos são vinculados à sua conta automaticamente.'
@@ -105,7 +111,7 @@ export function AuthGate({ children }: AuthGateProps) {
             <p>
               {intent === 'personal'
                 ? 'Esta conta Google não tem permissão de Personal Trainer. Use a conta autorizada.'
-                : 'Esse e-mail ainda não está cadastrado como aluno. Envie-o ao seu Personal Trainer para que ele faça o seu cadastro, ou entre com outra conta.'}
+                : 'Esse e-mail ainda não está cadastrado como aluno. Peça ao seu Personal Trainer o link de cadastro (ou envie-lhe este e-mail), ou entre com outra conta.'}
             </p>
             {errorMessage && <p className="vf-gate-error" role="alert">{errorMessage}</p>}
             <button className="btn btn-primary" disabled={busy} onClick={copyEmail}>
@@ -115,6 +121,18 @@ export function AuthGate({ children }: AuthGateProps) {
               {busy ? 'Saindo…' : 'Tentar com outra conta'}
             </button>
           </div>
+        )}
+
+        {status === 'cadastro-convite' && user && (
+          <CadastroAlunoPanel email={user.email} nomeGoogle={user.name} busy={busy} onSwitchAccount={tryAnotherAccount} />
+        )}
+
+        {status === 'cadastro-pendente' && user && (
+          <PedidoPendentePanel pedido={pedido} email={user.email} busy={busy} onSwitchAccount={tryAnotherAccount} />
+        )}
+
+        {status === 'cadastro-recusado' && user && (
+          <PedidoRecusadoPanel email={user.email} busy={busy} onSwitchAccount={tryAnotherAccount} />
         )}
 
         {status === 'responsavel' && user && (

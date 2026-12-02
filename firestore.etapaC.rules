@@ -665,6 +665,87 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // ---- CADASTRO POR LINK (autocadastro do aluno + liberação pelo Personal) -----------------------
+    // O link carrega um CÓDIGO aleatório (convites/{codigo}) de um Personal. O aluno entra com Google,
+    // preenche o pedido (solicitacoesCadastro/{seu e-mail}) e AGUARDA: o pedido NÃO dá acesso a nada.
+    // Só vira cliente quando o Personal DONO do convite cria alunos/{email} (regras de /alunos acima).
+    // Quem é quem vem do token; ownerUUID do pedido é conferido contra o do convite (ativo).
+    function conviteAtivoDe(codigo) {
+      return codigo is string
+        && exists(/databases/$(database)/documents/convites/$(codigo))
+        && get(/databases/$(database)/documents/convites/$(codigo)).data.ativo == true;
+    }
+    function dataIsoOk(v) {
+      return v is string && v.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+    function solicitacaoCamposOk(d) {
+      return d.nome is string && d.nome.size() >= 2 && d.nome.size() <= 120
+        && dataIsoOk(d.dataNascimento)
+        && (!('telefone' in d) || (d.telefone is string && d.telefone.size() <= 30))
+        && (!('foco' in d) || (d.foco is string && d.foco.size() <= 200));
+    }
+    function solicitacaoCriacaoValida(email) {
+      let d = request.resource.data;
+      return ehDono(email) && !ehPT() && !cadastrado(email)
+        && d.keys().hasOnly(['nome', 'telefone', 'dataNascimento', 'foco', 'convite', 'ownerUUID', 'status', 'criadoEm'])
+        && d.keys().hasAll(['nome', 'dataNascimento', 'convite', 'ownerUUID', 'status', 'criadoEm'])
+        && solicitacaoCamposOk(d)
+        && conviteAtivoDe(d.convite)
+        && d.ownerUUID == get(/databases/$(database)/documents/convites/$(d.convite)).data.ownerUUID
+        && d.status == 'pendente'
+        && d.criadoEm == request.time;
+    }
+    // O aluno só corrige o próprio pedido enquanto ele está pendente (dono, convite, status e data imutáveis).
+    function solicitacaoEdicaoAlunoValida(email) {
+      let d = request.resource.data;
+      let o = resource.data;
+      return ehDono(email) && !cadastrado(email)
+        && o.status == 'pendente'
+        && d.keys().hasOnly(['nome', 'telefone', 'dataNascimento', 'foco', 'convite', 'ownerUUID', 'status', 'criadoEm'])
+        && d.keys().hasAll(['nome', 'dataNascimento', 'convite', 'ownerUUID', 'status', 'criadoEm'])
+        && solicitacaoCamposOk(d)
+        && d.convite == o.convite && d.ownerUUID == o.ownerUUID
+        && d.status == 'pendente' && d.criadoEm == o.criadoEm;
+    }
+    // O Personal DONO do pedido só decide (status + momento); nenhum outro campo muda.
+    function solicitacaoDecisaoValida() {
+      let d = request.resource.data;
+      return ehPT() && isMyOwnerUUID(resource.data.ownerUUID)
+        && d.diff(resource.data).affectedKeys().hasOnly(['status', 'decididoEm'])
+        && d.status in ['aprovada', 'recusada']
+        && d.decididoEm == request.time;
+    }
+
+    match /convites/{codigo} {
+      // Qualquer conta Google verificada lê UM convite se souber o código (aleatório, não listável).
+      allow get: if logado();
+      // O Personal lista os SEUS convites (recuperar o link em outro aparelho).
+      allow list: if ehPT() && isMyOwnerUUID(resource.data.ownerUUID);
+      allow create: if ehPT()
+        && codigo.matches('^[A-Za-z0-9]{24,40}$')
+        && request.resource.data.keys().hasOnly(['ownerUUID', 'ativo', 'personalNome', 'criadoEm'])
+        && request.resource.data.keys().hasAll(['ownerUUID', 'ativo', 'personalNome', 'criadoEm'])
+        && isMyOwnerUUID(request.resource.data.ownerUUID)
+        && request.resource.data.ativo == true
+        && request.resource.data.personalNome is string && request.resource.data.personalNome.size() <= 60
+        && request.resource.data.criadoEm == request.time;
+      // Só liga/desliga (revogar o link).
+      allow update: if ehPT() && isMyOwnerUUID(resource.data.ownerUUID)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ativo'])
+        && request.resource.data.ativo is bool;
+      allow delete: if false;
+    }
+
+    match /solicitacoesCadastro/{email} {
+      allow get: if ehDono(email) || (ehPT() && isMyOwnerUUID(resource.data.ownerUUID));
+      // O Personal lista só os pedidos DONOS dele (a consulta filtra where ownerUUID == o dele).
+      allow list: if ehPT() && isMyOwnerUUID(resource.data.ownerUUID);
+      allow create: if solicitacaoCriacaoValida(email);
+      allow update: if solicitacaoEdicaoAlunoValida(email) || solicitacaoDecisaoValida();
+      // Só o Personal dono apaga (limpar pedidos recusados / permitir novo pedido).
+      allow delete: if ehPT() && isMyOwnerUUID(resource.data.ownerUUID);
+    }
+
     // Qualquer outro caminho: negado.
   }
 }

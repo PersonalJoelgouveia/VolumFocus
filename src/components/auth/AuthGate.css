@@ -181,3 +181,22 @@
   cursor: pointer;
   min-height: 24px;
 }
+
+.vf-gate-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  font-size: 0.8rem;
+  color: var(--text-2);
+}
+.vf-gate-field input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-1);
+  color: var(--text);
+  font-size: 1rem;
+}

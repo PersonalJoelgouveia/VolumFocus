@@ -1,3 +1,4 @@
+import { usePedidosCadastroStore } from '../../store/usePedidosCadastroStore';
 import { useUIStore } from '../../store/useUIStore';
 import { useNotificationStore, selectUnreadCount } from '../../store/useNotificationStore';
 import { ALUNO_NAV, PRIMARY_NAV, PT_NAV, TOOLS_NAV } from '../../types/view';
@@ -13,7 +14,8 @@ function NavButton({ view }: { view: ViewId }) {
   const setActiveView = useUIStore((s) => s.setActiveView);
   const unreadCount = useNotificationStore(selectUnreadCount);
   const isActive = activeView === view;
-  const badgeCount = view === 'notifications' ? unreadCount : 0;
+  const pedidosCount = usePedidosCadastroStore((s) => s.pedidos.length);
+  const badgeCount = view === 'notifications' ? unreadCount : view === 'clientes' ? pedidosCount : 0;
 
   return (
     <button

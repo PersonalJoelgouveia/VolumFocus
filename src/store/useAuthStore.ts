@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { auth, db, doc, getDoc, onAuthStateChanged, signInWithGoogle, signOutUser } from '../lib/firebase';
 import { useUIStore } from './useUIStore';
+import { usePedidosCadastroStore } from './usePedidosCadastroStore';
 import { useNotificationStore } from './useNotificationStore';
 import { useSyncStore } from './useSyncStore';
 import { useConfirmStore } from './useConfirmStore';
@@ -16,12 +17,23 @@ import { useAlunoStore } from './useAlunoStore';
 import { setLocalAuthUid, setLocalOwnerUUID } from '../lib/localOwner';
 import { mapAuthError, type AuthNoticeKind } from '../lib/authErrors';
 import { decideAccess } from '../lib/accessPolicy';
+import { lerMeuPedido, type PedidoCadastro } from '../lib/cadastroLinkRepository';
+import { capturarConviteDaUrl, lerConviteGuardado } from '../lib/conviteStorage';
 import { avaliarSituacaoDoMenor, buscarVinculosDoResponsavel } from '../lib/consentimentoRepository';
 
 /** Sucessor de PT_EMAILS (index.html ~4247) — únicos e-mails com permissão
  *  de Personal Trainer. Alunos autenticam com qualquer conta Google já
  *  cadastrada (checada via Firestore em _checkAccess). */
 export const PT_EMAILS = ['joelgouveia16@gmail.com', 'personaljoelgouveia@gmail.com'];
+
+/** Qual tela de autocadastro mostrar para uma conta sem acesso (null = "acesso não autorizado"). */
+export function decidirTelaDeCadastro(
+  pedido: { status: string } | null,
+  conviteGuardado: string | null
+): 'cadastro-convite' | 'cadastro-pendente' | 'cadastro-recusado' | null {
+  if (pedido) return pedido.status === 'recusada' ? 'cadastro-recusado' : 'cadastro-pendente';
+  return conviteGuardado ? 'cadastro-convite' : null;
+}
 
 export interface AuthUser {
   email: string;
@@ -31,7 +43,16 @@ export interface AuthUser {
 
 /** 'guardian-pending': aluno MENOR aguardando a autorização do responsável legal.
  *  'responsavel': conta de responsável legal — vê só o painel de autorização, nunca o app. */
-export type GateStatus = 'loading' | 'login' | 'denied' | 'guardian-pending' | 'responsavel' | 'granted';
+export type GateStatus =
+  | 'loading'
+  | 'login'
+  | 'denied'
+  | 'guardian-pending'
+  | 'responsavel'
+  | 'cadastro-convite'
+  | 'cadastro-pendente'
+  | 'cadastro-recusado'
+  | 'granted';
 
 /**
  * Sucessor direto da distinção "Não logado / Personal / Aluno" usada em
@@ -63,6 +84,8 @@ interface AuthState {
   usoImagemOk: boolean;
   /** Aluno ainda menor de 18 (as Rules dispensam o aceite individual: vale a autorização do responsável). */
   menorDeIdade: boolean;
+  /** Pedido de cadastro por link do aluno ainda não liberado (telas de cadastro/aguardando). */
+  pedido: PedidoCadastro | null;
 
   /** Registra o listener onAuthStateChanged uma única vez — sucessor de vfGate.start()
    *  + vfAuth.init(). Chamado uma vez no topo do App. */
@@ -145,8 +168,10 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   errorKind: 'error',
   usoImagemOk: true,
   menorDeIdade: false,
+  pedido: null,
 
   init: () => {
+    capturarConviteDaUrl(); // ?convite=… do link do Personal (guarda antes do login)
     if (listenerAttached) return;
     listenerAttached = true;
 
@@ -176,6 +201,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       let consentimentoOk = true;
       let usoImagemOk = true;
       let responsavelVinculado = false;
+      let pedido: PedidoCadastro | null = null;
 
       if (!isPT) {
         try {
@@ -195,6 +221,14 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
               responsavelVinculado = (await buscarVinculosDoResponsavel(emailLc)).length > 0;
             } catch {
               responsavelVinculado = false;
+            }
+            // Autocadastro por link: o pedido (se houver) define se a conta vê "aguardando" ou o formulário.
+            if (!responsavelVinculado) {
+              try {
+                pedido = await lerMeuPedido(emailLc);
+              } catch {
+                pedido = null; // sem as Rules novas / sem rede: segue como "acesso não autorizado"
+              }
             }
           }
         } catch (e) {
@@ -268,6 +302,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         // sucessor de ntfInit() (index.html ~10502), que também roda uma
         // vez ao carregar a página.
         if (isPT) useNotificationStore.getState().fetchAll();
+        if (isPT) void usePedidosCadastroStore.getState().carregar(); // pedidos de cadastro por link (selo no menu)
         // Sucessor da decisão push-ou-pull de _requestSignIn() — só roda
         // logo após um login explícito (ver pendingSyncOnGrant acima).
         if (pendingSyncOnGrant) {
@@ -281,6 +316,11 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         limparMemoriaSensivel();
         useUIStore.getState().setPersonalMode(false);
         useUIStore.getState().setAlunoMode(false);
+        const cadastro = decidirTelaDeCadastro(pedido, lerConviteGuardado());
+        if (cadastro) {
+          set({ status: cadastro, role: 'nao-logado', user, pedido, ownerUUID: null, ownerUUIDStatus: 'idle', errorMessage: null });
+          return;
+        }
         set({ status: 'denied', role: 'nao-logado', user, ownerUUID: null, ownerUUIDStatus: 'idle', errorMessage: null });
       }
     });
