@@ -1,3 +1,4 @@
+import { resumoSeries } from '../../utils/alunoSeries';
 import { DAYS, GROUP_LABELS } from '../../types/workout';
 import { isAlunoExercicioCardio } from '../../types/aluno';
 import type { AlunoExercicio, AlunoRotina, AlunoRotinaDia } from '../../types/aluno';
@@ -64,10 +65,8 @@ export function ListaExerciciosLeitura({ exercicios }: { exercicios: AlunoExerci
                 </>
               ) : (
                 <>
-                  <span className="cli-ex-chip">
-                    {ex.series}×{ex.reps}
-                  </span>
-                  <span className="cli-ex-chip">{ex.carga}kg</span>
+                  <span className="cli-ex-chip">{resumoSeries(ex).repsTxt}</span>
+                  <span className="cli-ex-chip">{resumoSeries(ex).cargaTxt}</span>
                   {ex.rir != null && <span className="cli-ex-chip">RIR {ex.rir}</span>}
                   {ex.sugestao && <span className="cli-ex-chip cli-ex-chip-sug">▲ {ex.sugestao}kg</span>}
                 </>

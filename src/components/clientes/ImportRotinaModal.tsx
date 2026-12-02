@@ -4,6 +4,7 @@ import { useAlunoStore } from '../../store/useAlunoStore';
 import { useUIStore } from '../../store/useUIStore';
 import { parseImportText, groupParsedItems } from '../../utils/importParser';
 import type { ParsedImportItem } from '../../utils/importParser';
+import { camposDeSeries } from '../../utils/alunoSeries';
 import { GROUP_LABELS } from '../../types/workout';
 import type { AlunoExercicioForca } from '../../types/aluno';
 import '../modals/ImportWorkoutModal.css';
@@ -15,12 +16,11 @@ interface ImportRotinaModalProps {
 }
 
 function toAlunoExercicio(p: ParsedImportItem): AlunoExercicioForca {
-  const repsVaried = p.serieReps.some((r) => r !== p.serieReps[0]);
+  // Preserva reps/carga de cada série quando variam (antes: reps viravam "12/10/8" e a carga, uma só).
+  const porSerie = p.serieReps.map((r, i) => ({ reps: String(r), carga: p.serieLoads[i] ?? p.load }));
   return {
     nome: p.rawName,
-    series: p.sets,
-    reps: repsVaried ? p.serieReps.join('/') : String(p.reps),
-    carga: p.load,
+    ...(porSerie.length ? camposDeSeries(porSerie) : { series: p.sets, reps: String(p.reps), carga: p.load }),
     ...(p.notes && { notes: p.notes }),
     ...(p.groupId && { groupId: p.groupId, groupType: p.groupType }),
   };

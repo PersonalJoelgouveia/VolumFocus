@@ -1,3 +1,4 @@
+import { resumoSeries } from '../../utils/alunoSeries';
 import { useState } from 'react';
 import { AlunoCardioSemanaCard } from './AlunoCardioSemanaCard';
 import { AlunoPerformanceModal } from './AlunoPerformanceModal';
@@ -90,10 +91,8 @@ export function AlunoDetailModal({ alunoId, onClose, onEditPerfil, onEditarRotin
               </>
             ) : (
               <>
-                <span className="cli-ex-chip">
-                  {ex.series}×{ex.reps}
-                </span>
-                <span className="cli-ex-chip">{ex.carga}kg</span>
+                <span className="cli-ex-chip">{resumoSeries(ex).repsTxt}</span>
+                <span className="cli-ex-chip">{resumoSeries(ex).cargaTxt}</span>
                 {ex.sugestao && <span className="cli-ex-chip cli-ex-chip-sug">▲ {ex.sugestao}kg</span>}
               </>
             )}

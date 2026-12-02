@@ -39,12 +39,22 @@ interface AlunoExercicioBase extends AlunoGroupable {
   exercicioInfo?: AlunoExercicioInfo;
 }
 
+/** Prescrição de UMA série (quando reps/carga variam entre as séries). */
+export interface AlunoSeriePrescrita {
+  reps: string;
+  carga: number;
+}
+
 export interface AlunoExercicioForca extends AlunoExercicioBase {
   nome: string;
   cardio?: undefined;
+  /** Resumo do exercício. Com `seriesDetalhe`, `series` = quantidade de linhas, `reps` = resumo
+   *  ("12/10/8" ou o valor comum) e `carga` = carga da 1ª série — assim leitores antigos continuam válidos. */
   series: number;
   reps: string;
   carga: number;
+  /** Opcional: reps/carga de cada série. Ausente em rotinas antigas e quando todas as séries são iguais. */
+  seriesDetalhe?: AlunoSeriePrescrita[];
   rir?: number;
   sugestao?: number;
   notes?: string;

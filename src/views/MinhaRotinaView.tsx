@@ -1,3 +1,4 @@
+import { resumoSeries } from '../utils/alunoSeries';
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '../store/useAuthStore';
 import { useWorkoutStore } from '../store/useWorkoutStore';
@@ -171,10 +172,8 @@ export function MinhaRotinaView() {
                         </>
                       ) : (
                         <>
-                          <span className="cli-ex-chip">
-                            {ex.series}×{ex.reps}
-                          </span>
-                          <span className="cli-ex-chip">{ex.carga}kg</span>
+                          <span className="cli-ex-chip">{resumoSeries(ex).repsTxt}</span>
+                          <span className="cli-ex-chip">{resumoSeries(ex).cargaTxt}</span>
                           {ex.rir != null && <span className="cli-ex-chip">RIR {ex.rir}</span>}
                           {ex.sugestao && <span className="cli-ex-chip cli-ex-chip-sug">▲ {ex.sugestao}kg</span>}
                         </>

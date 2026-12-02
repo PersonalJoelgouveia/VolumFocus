@@ -1,3 +1,4 @@
+import { seriesDoExercicio } from './alunoSeries';
 import type {
   AlunoExercicio,
   AlunoExercicioCardio,
@@ -32,7 +33,7 @@ import { genLogEntryId } from './logEntryId';
  */
 
 /** Extrai um número representativo de uma string de reps tipo "10-12", "10" ou "até 15". */
-function parseRepsNumber(reps: string): number {
+export function parseRepsNumber(reps: string): number {
   const nums = (reps.match(/\d+/g) ?? []).map(Number);
   if (!nums.length) return 10;
   if (nums.length === 1) return nums[0];
@@ -128,15 +129,17 @@ export function buildWeekLogFromAlunoRotina(
         return entry;
       }
 
-      const reps = parseRepsNumber(ex.reps);
+      const porSerie = seriesDoExercicio(ex);
+      const serieReps = porSerie.map((x) => parseRepsNumber(x.reps));
+      const serieLoads = porSerie.map((x) => x.carga);
       const entry: StrengthLogEntry = {
         id: genLogEntryId(),
         exId,
-        sets: ex.series,
-        reps,
-        load: ex.carga,
-        serieReps: Array(ex.series).fill(reps),
-        serieLoads: Array(ex.series).fill(ex.carga),
+        sets: porSerie.length,
+        reps: serieReps[0] ?? 10,
+        load: serieLoads[0] ?? ex.carga,
+        serieReps,
+        serieLoads,
         ...(ex.notes ? { notes: ex.notes } : {}),
         ...(ex.groupId ? { groupId: ex.groupId, groupType: ex.groupType } : {}),
       };

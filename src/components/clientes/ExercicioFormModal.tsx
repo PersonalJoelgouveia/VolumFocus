@@ -5,6 +5,7 @@ import { useWorkoutStore } from '../../store/useWorkoutStore';
 import { MUSCLE_COLOR } from '../../data/muscleColors';
 import type { AlunoExercicio } from '../../types/aluno';
 import { isAlunoExercicioCardio } from '../../types/aluno';
+import { camposDeSeries, seriesDoExercicio } from '../../utils/alunoSeries';
 import { resolverExercisePorNome, sugerirSubstitutos } from '../../utils/sugerirSubstitutos';
 import { parseDecimal, sanitizeDecimalInput } from '../../utils/decimalInput';
 import './ClientesView.css';
@@ -51,6 +52,33 @@ export function ExercicioFormModal({ existing, onSave, onRemove, onClose }: Exer
   const [duracao, setDuracao] = useState(existing && isAlunoExercicioCardio(existing) ? existing.duracao : '');
   const [intensidade, setIntensidade] = useState(existing && isAlunoExercicioCardio(existing) ? existing.intensidade : '');
   const [notas, setNotas] = useState(existing?.notes ?? '');
+
+  // Séries com reps/carga diferentes: uma linha por série (aberto quando o exercício já varia).
+  const seriesExistentes = existing && !isAlunoExercicioCardio(existing) ? seriesDoExercicio(existing) : [];
+  const jaVaria = seriesExistentes.some((x) => x.reps !== seriesExistentes[0].reps || x.carga !== seriesExistentes[0].carga);
+  const [variar, setVariar] = useState(jaVaria);
+  const [linhas, setLinhas] = useState<{ reps: string; carga: string }[]>(
+    jaVaria ? seriesExistentes.map((x) => ({ reps: x.reps, carga: String(x.carga) })) : []
+  );
+
+  function alternarVariar(on: boolean) {
+    if (on) {
+      const n = Math.min(12, Math.max(1, parseInt(series, 10) || 1));
+      setLinhas(Array.from({ length: n }, () => ({ reps: reps.trim() || '10', carga: carga || '0' })));
+    }
+    setVariar(on);
+  }
+
+  function mudarQtdSeries(valor: string) {
+    setSeries(valor);
+    if (!variar) return;
+    const n = Math.min(12, Math.max(1, parseInt(valor, 10) || 1));
+    setLinhas((atual) => Array.from({ length: n }, (_, i) => atual[i] ?? atual[atual.length - 1] ?? { reps: '10', carga: '0' }));
+  }
+
+  function mudarLinha(i: number, campo: 'reps' | 'carga', valor: string) {
+    setLinhas((atual) => atual.map((l, k) => (k === i ? { ...l, [campo]: campo === 'carga' ? sanitizeDecimalInput(valor) : valor } : l)));
+  }
 
   const mostrarBusca = !isEdit || substituindo;
 
@@ -101,11 +129,12 @@ export function ExercicioFormModal({ existing, onSave, onRemove, onClose }: Exer
         ...(notesVal && { notes: notesVal }),
       };
     } else {
+      const campos = variar
+        ? camposDeSeries(linhas.map((l) => ({ reps: l.reps, carga: parseDecimal(l.carga) ?? 0 })))
+        : { series: parseInt(series, 10) || 1, reps: reps.trim() || '10', carga: Math.max(0, parseDecimal(carga) ?? 0) };
       ex = {
         nome,
-        series: parseInt(series, 10) || 1,
-        reps: reps.trim() || '10',
-        carga: Math.max(0, parseDecimal(carga) ?? 0),
+        ...campos,
         ...(rir !== '' && { rir: parseInt(rir, 10) }),
         ...(existing && !isAlunoExercicioCardio(existing) && existing.sugestao ? { sugestao: existing.sugestao } : {}),
         ...(notesVal && { notes: notesVal }),
@@ -212,16 +241,38 @@ export function ExercicioFormModal({ existing, onSave, onRemove, onClose }: Exer
               <>
                 <label className="cli-form-field">
                   <span>Séries</span>
-                  <input type="number" min={1} value={series} onChange={(e) => setSeries(e.target.value)} />
+                  <input type="number" min={1} max={12} value={series} onChange={(e) => mudarQtdSeries(e.target.value)} />
                 </label>
-                <label className="cli-form-field">
-                  <span>Repetições</span>
-                  <input value={reps} onChange={(e) => setReps(e.target.value)} placeholder="Ex: 10-12" />
+                {!variar && (
+                  <>
+                    <label className="cli-form-field">
+                      <span>Repetições</span>
+                      <input value={reps} onChange={(e) => setReps(e.target.value)} placeholder="Ex: 10-12" />
+                    </label>
+                    <label className="cli-form-field">
+                      <span>Carga (kg)</span>
+                      <input type="text" inputMode="decimal" autoComplete="off" value={carga} onChange={(e) => setCarga(sanitizeDecimalInput(e.target.value))} />
+                    </label>
+                  </>
+                )}
+                <label className="cli-form-field full" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <input type="checkbox" checked={variar} onChange={(e) => alternarVariar(e.target.checked)} />
+                  <span>Reps e carga diferentes em cada série</span>
                 </label>
-                <label className="cli-form-field">
-                  <span>Carga (kg)</span>
-                  <input type="text" inputMode="decimal" autoComplete="off" value={carga} onChange={(e) => setCarga(sanitizeDecimalInput(e.target.value))} />
-                </label>
+                {variar &&
+                  linhas.map((l, i) => (
+                    <div className="full" key={i} style={{ display: 'grid', gridTemplateColumns: '56px 1fr 1fr', gap: 8, alignItems: 'end' }}>
+                      <span style={{ paddingBottom: 10, fontWeight: 700 }}>Série {i + 1}</span>
+                      <label className="cli-form-field">
+                        <span>Reps</span>
+                        <input value={l.reps} onChange={(e) => mudarLinha(i, 'reps', e.target.value)} placeholder="Ex: 10-12" />
+                      </label>
+                      <label className="cli-form-field">
+                        <span>Carga (kg)</span>
+                        <input type="text" inputMode="decimal" autoComplete="off" value={l.carga} onChange={(e) => mudarLinha(i, 'carga', e.target.value)} />
+                      </label>
+                    </div>
+                  ))}
                 <label className="cli-form-field">
                   <span>RIR (opcional)</span>
                   <input type="number" min={0} max={10} value={rir} onChange={(e) => setRir(e.target.value)} />
