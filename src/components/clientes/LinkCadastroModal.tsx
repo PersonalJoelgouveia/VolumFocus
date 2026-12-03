@@ -8,7 +8,8 @@ import { exigirOnline } from '../../lib/connectivity';
 import './ClientesView.css';
 
 function baseDoApp(): string {
-  return `${window.location.origin}${import.meta.env.BASE_URL}`;
+  // BASE_URL é './' (vite base relativo): usar a URL atual, que já inclui a pasta do app (/VolumFocus/).
+  return window.location.href;
 }
 
 /** Link de cadastro do Personal: o aluno abre, entra com Google, preenche os dados e aguarda a liberação. */
