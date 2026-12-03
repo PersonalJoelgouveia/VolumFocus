@@ -27,6 +27,9 @@ import { avaliarSituacaoDoMenor, buscarVinculosDoResponsavel } from '../lib/cons
 export const PT_EMAILS = ['joelgouveia16@gmail.com', 'personaljoelgouveia@gmail.com'];
 
 /** Qual tela de autocadastro mostrar para uma conta sem acesso (null = "acesso não autorizado"). */
+/** Tempo máximo esperando a janela de login do Google antes de liberar o botão. */
+export const LOGIN_TIMEOUT_MS = 60_000;
+
 export function decidirTelaDeCadastro(
   pedido: { status: string } | null,
   conviteGuardado: string | null
@@ -331,11 +334,22 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({ busy: true, errorMessage: null });
     pendingSyncOnGrant = true;
     try {
-      await signInWithGoogle();
+      // Fechar o popup não é detectado quando o navegador aplica COOP (GitHub Pages):
+      // sem limite o botão ficaria em "Conectando…" para sempre. Se o login terminar depois,
+      // onAuthStateChanged ainda cuida dele normalmente.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const limite = new Promise<never>((_, rej) => {
+        timer = setTimeout(() => rej({ code: 'vf/login-timeout' }), LOGIN_TIMEOUT_MS);
+      });
+      try {
+        await Promise.race([signInWithGoogle(), limite]);
+      } finally {
+        clearTimeout(timer);
+      }
       // onAuthStateChanged acima cuida do resto (checagem + status + sync).
     } catch (e: unknown) {
-      pendingSyncOnGrant = false;
       const code = (e as { code?: string })?.code;
+      if (code !== 'vf/login-timeout') pendingSyncOnGrant = false;
       const notice = mapAuthError(code);
       if (notice.kind === 'error') console.error('useAuthStore: erro ao fazer login', e);
       set({ errorKind: notice.kind, errorMessage: notice.message });

@@ -13,6 +13,11 @@ describe('mapAuthError', () => {
     expect(mapAuthError('auth/network-request-failed').message).toMatch(/conexão/);
     expect(mapAuthError('auth/unauthorized-domain').kind).toBe('error');
   });
+  it('timeout do popup libera o botão com aviso informativo', () => {
+    const n = mapAuthError('vf/login-timeout');
+    expect(n.kind).toBe('info');
+    expect(n.message).toMatch(/não respondeu/);
+  });
   it('código desconhecido ou ausente cai no erro genérico', () => {
     expect(mapAuthError('auth/xyz').kind).toBe('error');
     expect(mapAuthError(undefined).message).toMatch(/Não foi possível conectar/);

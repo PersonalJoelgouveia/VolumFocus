@@ -12,6 +12,12 @@ export function mapAuthError(code?: string): AuthNotice {
     case 'auth/cancelled-popup-request':
     case 'auth/user-cancelled':
       return { kind: 'info', message: 'Login cancelado. Quando quiser, toque em "Entrar com Google".' };
+    case 'vf/login-timeout':
+      return {
+        kind: 'info',
+        message:
+          'A janela de login não respondeu. Se você a fechou, tudo bem: toque em "Entrar com Google" de novo. Se ela ficou presa depois de escolher a conta, feche-a e tente outra vez; se repetir, libere cookies de terceiros para este site (ou use outro navegador).',
+      };
     case 'auth/popup-blocked':
       return { kind: 'error', message: 'O navegador bloqueou a janela de login. Libere pop-ups para este site e tente de novo.' };
     case 'auth/network-request-failed':
